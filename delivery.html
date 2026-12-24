@@ -150,16 +150,16 @@ if(mode=='help'||mode=='points'){
  let rows=help?[
  ['目标','一直向右，到邮局过关。遇到首领，反复踩它的头。'],
  ['移动','按住方向键移动，按「冲」加速。电脑用 A / D 和 X。'],
- ['跳跃','按「跳」或空格，长按跳得高，空中再按一次能二段跳。'],
+ ['跳跃','按「跳」或空格，长按跳得高。空中再按一次跳上空岛。'],
  ['踩怪','落在怪头上能弹起。撞到侧面或掉海里会扣一颗心。'],
- ['补血','从下方顶信封砖补心。经过蓝邮筒补心，掉海后从这里复活。'],
- ['收集','顺路拿包裹，跳上高处捡金邮票召唤分身。漏拿也能过关。']]:
- [['收集','信封 10 分，顶砖 150 分，包裹 300 分，金邮票 600 分。'],
+ ['回血','碰红心、顶信封砖、经过蓝邮筒都能回血。满血时红心会留在原地。'],
+ ['委托','看屏幕上方的任务，完成多得 500 分。没完成也能送达。']]:
+ [['收集','信封 10，空岛金信 50，顶砖 150，包裹 300，金邮票 600 分。'],
  ['连踩','踩怪 100 分。2.5 秒内接着踩，倍率加一，最高 5 倍。'],
  ['首领','每踩一次得 250 分，享受连踩倍率。击败再加 800 分。'],
  ['通关','过关 500 分，剩余每颗心 100 分，比目标每快一秒加 10 分。'],
  ['摘星','通关得一星。集齐包裹加 1000 分，无伤加 1500 分，各加一星。'],
- ['总分','各关最高分相加。重玩取更高分，星数也保留单局最好成绩。']]
+ ['委托','完成委托加 500 分。总分取各关最高分相加。']]
  rows.forEach(([label,desc],j)=>{let y=161+54*j;box(116,y-17,81,35,j%2?mint:Y,10);text(label,156,y,19);text(desc,217,y,20,D,0,D,'left')})
  button(419,500,202,48,help?'积分规则':'操作指南',()=>mode=help?'points':'help',mint)
  button(661,500,202,48,'开始派送',()=>start(opened-1))}
@@ -169,67 +169,123 @@ if(mode=='levels'){
  let x=219+i%4*214,y=249+floor(i/4)*182,open=i<opened
  box(x-99,y-82,198,168,open?a[1]:'#c6cfcc',16,3)
  text(a[0],x,y-57,21,W,4)
- sprite(hosts[i],x-57,y+22,63);if(stampLog[i]){ball(x-71,y+16,12,12,Y,2);text('邮',x-71,y+16,13)}
+ sprite(client(i),x-57,y+22,63);if(stampLog[i]){ball(x-71,y+16,12,12,Y,2);text('邮',x-71,y+16,13)}
  text('★'.repeat(stars[i])+'☆'.repeat(3-stars[i]),x+30,y-18,22,Y,1.5)
  text('最高 '+records[i],x+30,y+10,16,W,3)
  if(open)button(x,y+48,162,38,'出发   '+bests[i]+'/3 件',()=>start(i),Y,18)
  else text('未解锁',x,y+50,18)
  })}}
 function tell(s){notice=s;delay=1.65}
-function start(i){map=i;mode='go';hp=4;score=boxes=cp=T=cam=dead=shake=delay=combo=lock=0;boss=null;tiles=[];mobs=[];items=[];shots=[];fx=[];keys={};let x=0
-posts=[];hits=peak=chain=0;ledger=[0,0,0,0,0,0]
-const arena=[3,5,7].includes(i),count=17+3*i
+function courier(){return album[skin][1]}
+function client(i){return hosts[i]===album[skin][0]?'n23':hosts[i]}
+function story(i){
+ let who=courier(),person=album.find(a=>a[0]===client(i))[1]
+ return [
+ [who+'，请帮'+person+'把平安信送回家。','捡起平安信',1,who+'送到了平安信！'],
+ [who+'，'+person+'的野餐篮滚下山了！','找回一个橙色包裹',1,who+'找回了野餐篮，开饭啦！'],
+ [who+'，港口停电，'+person+'的船找不到岸了。','碰亮沿路的港灯',3,who+'点亮了回家的航道！'],
+ [who+'，雷暴惊动了奶蛋，快帮'+person+'开路！','踩倒拦路的小怪',3,who+'开路成功，末班车出发了！'],
+ [who+'，涨潮冲散了队伍，'+person+'在岸边等你。','碰到小奶蛙，带它们回家',2,who+'带大家回家了！'],
+ [who+'，'+person+'的邀请函冻在了信箱里。','从下方顶开信封砖',2,who+'寄出了舞会邀请函！'],
+ [who+'，帮'+person+'用冰晶给果园的水泵降温。','拾取蓝色冰晶',3,who+'启动了水泵，果园保住了！'],
+ [who+'，'+person+'在等你登船，快去找登船票！','二段跳拿到高空金邮票',1,who+'登船了，下一站是地球！']
+ ][i]
+}
+function surface(q,x){return q.hill?q.y-q.hill*sin(PI*clamp((x-q.x)/q.w,0,1))**2:q.y}
+function makeHighways(land){
+ for(let j=2;j+3<land.length-1;j+=8){
+ let from=land[j].x+64,to=land[j+3].x+land[j+3].w-60
+ let n=Math.ceil((to-from)/322),stride=(to-from)/n
+ for(let k=0;k<n;k++){
+ let x=from+stride*k,w=stride-65-6*map,y=k===0||k===n-1?329:246+28*cos(k*1.65+j)
+ tiles.push({type:'sky',x,y,w,h:48,entry:k===0})
+ if(k&&k<n-1)items.push({kind:2,x:x+w*.5,y:y-39})}
+ }
+}
+let job,progress,hearts,props,bank,returnBank,shieldUntil
+function advance(kind){
+ if(map!==kind||progress>=job[2])return
+ progress++
+ if(progress===job[2]){earn(6,500);if(T>4.6)tell('委托达成  +500');play(2)}
+ else pop(p.x,p.y-85,progress+'/'+job[2],mint)
+}
+function heal(n=1){
+ if(hp>=5)return false
+ let gain=min(5-hp,n);hp+=gain;pop(p.x,p.y-76,'♥ +'+gain,'#ff8580');return true
+}
+function start(i){map=i;mode='go';hp=i<4?5:4;job=story(i);shieldUntil=0;progress=0;hearts=[];props=[];bank=returnBank=null;score=boxes=cp=T=cam=dead=shake=delay=combo=lock=0;boss=null;tiles=[];mobs=[];items=[];shots=[];fx=[];keys={};let x=0
+posts=[];hits=peak=chain=0;ledger=[0,0,0,0,0,0,0]
+const arena=[3,5,7].includes(i),count=[15,18,21,24,27,30,34,38][i]
 let levels=Array.from({length:count},(_,j)=>j===0||j===count-1?478:floor(365+rand(91*i+j+12)*119))
+if(i<4)levels=levels.map((y,j)=>i<3?478:478-floor(rand(j+23)*44))
+let branch=j=>j>=2&&(j-2)%8<4&&j-(j-2)%8+3<count-1
+levels=levels.map((y,j)=>branch(j)?478:y)
 let add=(x,y,w,h,type)=>tiles.push({x,y,w,h,type,base:y})
 for(let j=0;j<levels.length;j++){
- let last=j===levels.length-1,y=levels[j],w=last?(arena?1130:690):j===0?690:354+floor(rand(j+i*7)*145),gap=108+floor(rand(j*33+i)*45)+i*13+(i>=4&&j%4==2?70:0)
+ let last=j===levels.length-1,y=levels[j],w=last?(arena?1130:690):j===0?690:354+floor(rand(j+i*7)*145),gap=i===0?0:i===1?(j%4===1?66:0):i===2?(j%2?80:0):i===3?(j%3?100:0):[0,0,0,0,107,130,158,180][i]+floor(rand(j*33+i)*34)+(i>=5&&j%4===2?55:0)
+ if(branch(j)&&(j-2)%8<3){w+=gap;gap=0}
+ if(!gap&&j<count-1&&levels[j]!==levels[j+1]&&i<4){levels[j+1]=y}
  add(x,y,w,600-y+100,'grass')
- if(j&&j%6===0&&j<count-2)posts.push({x:x+48,y})
+ let land=tiles[tiles.length-1];land.hill=(branch(j)||i===0)&&j>0&&!last?((j%3===0?-1:1)*(24+rand(j)*20)):0
+ let post=j&&j%(i<4?4:6)===0&&j<count-2
+ if(post||last&&arena)posts.push({x:x+48,y:surface(land,x+48)})
+ if((j%[3,3,3,4,4,5,5,6][i]===2&&!last)||last&&arena)hearts.push({x:x+(last?158:86),y:surface(land,x+86)-35})
+ if([2,4,6].includes(i)&&j%4===2&&!last)props.push({x:x+w*.74,y:surface(land,x+w*.74)-35})
  if(!last){
- let px=x+w*.44,py=y-133
- if(j===floor(count*.66))stamp={x:px+20,y:y-242,got:false};if(j%3!=1)add(px-42,py,134,24,'wood')
+ let px=x+w*.44
+ if(branch(j)&&((j-2)%8===0||(j-2)%8===3))px=x+w*((j-2)%8===0?.86:.15)
+ let py=surface(land,px)-133
+ if(j===floor(count*.66))stamp={x:px+20,y:branch(j)?192:y-242,got:false};if(j%3!=1){if(!branch(j)||[.18,.48,.83].some(k=>j===floor(count*k)))add(px-42,py,134,24,'wood')}
  else add(px-20,py,48,46,'mail')
  if([.18,.48,.83].some(k=>j===floor(count*k)))items.push({x:px+5,y:py-39,kind:1})
  for(let k=0;k<5;k++)items.push({x:x+w-45+(gap+84)*k/4,y:min(y,levels[j+1])-46-53*sin(k*PI/4),kind:0})
- if(j>0&&(j%3==2||gap>242))add(x+w+gap*.5-48,y-58,96,22,'lift')
- let type=j===0?0:(j+i)%4
- mobs.push({x:x+w*.69,y,home:y,left:x+65,right:x+w-30,type,v:-(55+i*12),phase:rand(j)*4,vy:0,r:22,id:['n4','n36','n44','n12'][type]})
- if(i>0&&j%2===0&&j>0&&j%6!==0)mobs.push({x:x+96,y:py-23,home:py-23,left:x+45,right:x+w-50,type:2,v:80,phase:j,r:20,id:'n42'})
- }else{end=x+w-108;route=x;if(arena){boss={x:x+668,y,home:y,left:x+250,right:x+869,type:4,v:-100-i*5,phase:0,r:52,id:['n44','n41','n44'][(i-3)/2],hp:(i+3)/2,cool:0,vy:0};mobs.push(boss)}}
+ if(gap&&i>=3&&j>0&&(j%3==2||gap>226))add(x+w+gap*.5-48,y-58,96,22,'lift')
+ let type=i<2?0:i===2?j%2:i===3?(j%5===1?2:0):(j+i)%4
+ let enemy=i===0?[3,7,11].includes(j):i===1?j%3===1:i===2?j%3!==0:i<5?j%4!==0:true
+ if(enemy&&!post&&!([2,4,6].includes(i)&&j%4===2))mobs.push({land,x:x+w*.62,y,home:y,left:x+(i<4?145:85),right:x+w-(i<4?110:40),type,v:-(30+i*13),phase:rand(j)*4,vy:0,r:22,id:['n4','n36','n44','n12'][type]})
+ if(i>=5&&j%(i===5?4:2)===0&&j>0&&!post&&!(i===6&&j%4===2))mobs.push({x:x+96,y:py-23,home:py-23,left:x+45,right:x+w-50,type:2,v:80,phase:j,r:20,id:'n42'})
+ }else{end=x+w-108;route=x;if(arena){boss={x:x+668,y,home:y,left:x+250,right:x+869,type:4,v:i===3?-73:-100-i*5,phase:0,r:52,id:['n44','n41','n44'][(i-3)/2],hp:i===3?2:(i+3)/2,cool:0,vy:0};mobs.push(boss)}}
  x+=w+gap}
-par=Math.ceil(end/200)+(arena?20:0);respawn();play(1);tell(themes[i][0]+'  ·  送到右边的邮局')}
-function respawn(){roof=posts[cp-1];p={x:cp?roof.x:98,y:cp?roof.y:tiles[0].y,v:0,vy:0,on:true,jumps:0,face:1};cam=clamp(p.x-248,0,end-928);inv=1.5;co=.12;buf=0;shots=[]}
-function hurt(pit=false){if(dead||(!pit&&inv>0))return;hp--;hits++;combo=0;inv=1.65;shake=.2;play(3,1.12);if(hp<=0){mode='fail';return}if(pit){dead=.48;return}p.v=-p.face*270;p.vy=-370;p.on=false}
+makeHighways(tiles.filter(q=>q.type==='grass'))
+items=items.filter(v=>v.kind!==2||hypot(v.x-stamp.x,v.y-stamp.y)>90)
+par=Math.ceil(end/200)+(arena?20:0);respawn();play(1);tell(job[0]);delay=4.6}
+function respawn(){shieldUntil=0;roof=returnBank||posts[cp-1];returnBank=null;p={x:roof?roof.x:98,y:roof?roof.y:tiles[0].y,v:0,vy:0,on:true,jumps:0,face:1};cam=clamp(p.x-248,0,end-928);inv=1.5;co=.12;buf=0;shots=[]}
+function hurt(pit=false){if(dead||(!pit&&inv>0))return;hp--;hits++;combo=0;inv=map<4?2.5:1.8;shake=.2;play(3,1.12);if(hp<=0){mode='fail';return}if(pit){if(map<4)returnBank=bank;dead=.48;return}p.v=-p.face*(map<4?90:240);p.vy=-320;p.on=false}
 function pop(x,y,s,col=Y){fx.push({x,y,s,col,t:.8})}
 function step(dt){if(mode!='go')return;T+=dt;chain-=dt;if(chain<=0)combo=0;delay-=dt;shake-=dt;inv-=dt;buf-=dt
 if(dead>0){dead-=dt;if(dead<=0){dead=0;respawn()}return}
 let dir=+(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),fast=keys.KeyX||keys.ShiftLeft,held=keys.Space||keys.ArrowUp||keys.KeyW
 if(dir)p.face=dir
 p.v+=clamp(dir*(fast?420:295)-p.v,-dt*(p.on?2500:1650),dt*(p.on?2500:1650))
-if(p.on){co=.105;p.jumps=0}else co-=dt
+if(p.on){co=map<4?.18:.115;p.jumps=0}else co-=dt
 if(buf>0&&(co>0||p.jumps<2)){p.jumps=co>0?1:2;p.vy=p.jumps==1?-685:-624;co=buf=0;p.on=false;play(5,p.jumps==1?1.2:1.6,.2);if(p.jumps==2)pop(p.x,p.y,'✦',mint)}
-let last=p.y;p.x=clamp(p.x+p.v*dt,18,end+38);p.vy=min(910,p.vy+dt*(p.vy<0&&!held?2770:1580));p.y+=p.vy*dt;p.on=false
+let walking=p.on,last=p.y;p.x=clamp(p.x+p.v*dt,18,end+38);p.vy=min(910,p.vy+dt*(p.vy<0&&!held?(map<4?2030:2600):1580));p.y+=p.vy*dt;p.on=false
 for(let q of tiles){
  if(q.type=='lift'){let ny=q.base+46*sin(2.5*T+q.x);if(last===q.y&&p.vy>=0&&p.x+14>q.x&&p.x-14<q.x+q.w)p.y=ny;q.y=ny}
  if(p.x+14<=q.x||p.x-14>=q.x+q.w)continue
- if(p.vy>=0&&last<=q.y+4&&p.y>=q.y){p.on=true;p.vy=0;p.y=q.y}
- else if(q.type=='mail'&&p.vy<0&&last-58>=q.y+q.h-1&&p.y-58<=q.y+q.h){p.y=q.y+q.h+58;p.vy=90;if(!q.used){q.used=true;hp=min(5,hp+1);earn(0,150);pop(q.x+24,q.y-14,'♥ +150');play(2)}}}
+ let floorY=surface(q,p.x)
+ if(p.vy>=0&&last<=floorY+4&&p.y+(walking&&q.hill?3:0)>=floorY){p.on=true;p.vy=0;p.y=floorY
+ if(map<4&&q.type==='grass'){let safe=clamp(p.x,q.x+55,q.x+q.w-124);bank={x:safe,y:surface(q,safe)}}}
+ else if(q.type=='mail'&&p.vy<0&&last-58>=q.y+q.h-1&&p.y-58<=q.y+q.h){p.y=q.y+q.h+58;p.vy=90;if(!q.used){q.used=true;heal();advance(5);earn(0,150);pop(q.x+24,q.y-14,'+150');play(2)}}}
 if(p.y>680){hurt(true);return}
-if(posts[cp]&&p.x>=posts[cp].x-23&&p.on){cp++;hp=min(5,hp+1);tell('邮筒已激活');play(5,1.46)}
-if(!stamp.got&&hypot(p.x-stamp.x,p.y-30-stamp.y)<48){stamp.got=true;earn(0,600);tell('奶蛙金邮票 +600   ·   分身出动');play(4,1.3)}
-for(let v of items)if(!v.got&&hypot(p.x-v.x,p.y-29-v.y)<42){v.got=true;if(v.kind){boxes++;if(boxes===3)tell('全件到齐！奶家小队跟上了');earn(0,300);pop(v.x,v.y,'包裹 '+boxes+'/3');play(1,1.3)}else{earn(0,10);play(6,1.35+score%50*.01,.14)}}
+if(posts[cp]&&p.x>=posts[cp].x-23&&p.on){cp++;heal(map<4?2:1);tell('邮筒已激活');play(5,1.46)}
+for(let heart of hearts)if(!heart.got&&hypot(p.x-heart.x,p.y-32-heart.y)<48&&heal()){heart.got=true;play(2)}
+for(let v of props)if(!v.got&&hypot(p.x-v.x,p.y-32-v.y)<52){v.got=true;advance(map);play(1,1.2);if(map===6){inv=max(inv,4);shieldUntil=T+4;pop(p.x,p.y-48,'冰晶护盾',mint)}}
+if(!stamp.got&&hypot(p.x-stamp.x,p.y-30-stamp.y)<48){stamp.got=true;earn(0,600);tell('奶蛙金邮票 +600   ·   分身出动');advance(7);play(4,1.3)}
+for(let v of items)if(!v.got&&hypot(p.x-v.x,p.y-29-v.y)<42){v.got=true;if(v.kind===2){earn(0,50);play(2,1.44);pop(v.x,v.y,"+50")}else if(v.kind){boxes++;advance(1);if(boxes===3)tell('全件到齐！奶家小队跟上了');earn(0,300);pop(v.x,v.y,'包裹 '+boxes+'/3');play(1,1.3)}else{advance(0);earn(0,10);play(6,1.35+score%50*.01,.14)}}
 for(let e of mobs){if(e.gone)continue;let big=e===boss;e.cool=(e.cool||0)-dt
  if(big&&p.x<route-220)continue
- if(big&&!e.warned){tell('跳起来踩首领，躲开飞来的迪字弹');e.warned=true}
+ if(big&&!e.warned){tell(map===3?'跳起来踩两次首领，就能送达！':'跳起来踩首领，躲开飞来的迪字弹');e.warned=true}
  e.x+=e.v*dt;if(e.x<e.left||e.x>e.right){e.x=clamp(e.x,e.left,e.right);e.v*=-1}
+ if(e.land){e.home=surface(e.land,e.x);e.y=e.home}
  let phase=T+e.phase
  if(e.type===1)e.y=e.home-90*max(0,sin(phase*4))
  if(e.type===2)e.y=e.home-88-48*sin(phase*3)
- if(big){e.y=e.home-104*max(0,sin(phase*3));e.timer=(e.timer||0)-dt;if(e.timer<=0){e.timer=3.05-map*.16;play(0,.88);shots.push({x:e.x,y:e.home-27,v:p.x<e.x?-240:240,wait:.57})}}
+ if(big){e.y=e.home-(map===3?48:104)*max(0,sin(phase*3));e.timer=(e.timer||0)-dt;if(map!==3&&e.timer<=0){e.timer=3.05-map*.16;play(0,.88);shots.push({x:e.x,y:e.home-27,v:p.x<e.x?-240:240,wait:.57})}}
  if(e.cool>0||abs(p.x-e.x)>e.r+12)continue
  let top=e.y-e.r*2
  if(p.vy>0&&last<=top+19&&p.y>=top-1){p.vy=held?-668:-510;p.y=top;p.jumps=1;p.on=false;co=0;combo++;chain=2.5;peak=max(peak,combo);let reward=(big?250:100)*min(5,combo);earn(1,reward);pop(e.x,top,'+'+reward);play(5,.8+combo*.18,.43)
- if(combo>1)pop(e.x,top-36,combo+' 连踩',mint);if(big&&--e.hp>0){e.cool=.87;e.v*=-1.13;shake=.14}else{e.gone=true;if(big){earn(2,800);shots=[];tell('首领击败 +800  ·  送到邮局！');play(4)}}}
+ if(combo>1)pop(e.x,top-36,combo+' 连踩',mint);if(big&&--e.hp>0){e.cool=.87;e.v*=-1.13;shake=.14}else{e.gone=true;if(!big)advance(3);if(big){earn(2,800);shots=[];tell('首领击败 +800  ·  送到邮局！');play(4)}}}
  else if(p.y>top+6&&p.y-52<e.y-4)hurt()}
 for(let q of shots){q.wait-=dt;if(q.wait<0){q.x+=q.v*dt;if(hypot(q.x-p.x,q.y-p.y+28)<33)hurt()}}shots=shots.filter(v=>abs(v.x-p.x)<1300)
 fx=fx.filter(v=>(v.t-=dt)>0)
@@ -237,7 +293,24 @@ cam+=clamp(clamp(p.x-346,0,end-928)-cam,-dt*649,dt*649)
 if(mode==='go'&&p.x>end-48&&p.on){if(boss&&!boss.gone){if(delay<=0)tell('从上方踩中首领，还差 '+boss.hp+' 次！')}else finish()}}
 function stage(){world(map,cam,T);c.save();c.translate(-cam+(shake>0?sin(T*101)*5:0),0)
 for(let q of tiles){let {x,y,w,h,type}=q;if(x>cam+1120||x+w<cam-30)continue
- if(type=='grass'){ground(x,y,w,h,map);for(let k=0;k<w-30;k+=83){let a=x+k+29;poly([a-10,y,a-13,y-12,a,y-5,a+8,y-16,a+10,y],themes[map][5]);ball(a,y-12,4,4,W)}}
+ if(type==='sky'){
+ let g=themes[map]
+ poly([x+4,y+9,x+w-5,y+10,x+w-25,y+35,x+w*.67,y+38,x+w*.48,y+54,x+28,y+32],g[5],3)
+ for(let k=18;k<w-5;k+=29)ball(x+k,y+21,14,10+rand(k)*16,'#fff7cb6b')
+ box(x,y,w,19,g[4],9,3);box(x+5,y+2,w-10,5,W,3)
+ for(let k=28;k<w;k+=68){box(x+k,y-12,3,13,g[5]);ball(x+k,y-13,6,5,W);ball(x+k,y-14,3,3,Y)}
+ if(q.entry)text('↗ 空岛捡金信',x+w/2,y-42,18,Y,4)
+ }
+ else if(type==='grass'){
+ if(q.hill){
+ c.save();c.beginPath();c.moveTo(x,y)
+ for(let k=0;k<w;k+=6)c.lineTo(x+k,surface(q,x+k))
+ c.lineTo(x+w,y);c.lineTo(x+w,640);c.lineTo(x,640);c.closePath();c.clip()
+ ground(x,y-64,w,750-y,map)
+ for(let k=0;k<w;k+=5){let a=x+k,b=surface(q,a);box(a,b,6,23,themes[map][5]);box(a,b,6,15,themes[map][4]);box(a,b,6,5,'#fff7be')}
+ c.restore()
+ }else ground(x,y,w,h,map)
+ for(let k=0;k<w-30;k+=83){let a=x+k+29,b=surface(q,a);poly([a-10,b,a-13,b-12,a,b-5,a+8,b-16,a+10,b],themes[map][5]);ball(a,b-12,4,4,W)}}
  else if(type=='mail'){box(x,y,w,h,q.used?'#a59475':Y,6,3);if(!q.used)mail(x+24,y+23,.72)}
  else{box(x,y,w,h,type=='lift'?mint:'#ffd185',7,3);for(let j=12;j<w;j+=32)ball(x+j,y+11,3,3,D)}}
 board(217,tiles[0].y,'邮局 →');posts.forEach((roof,i)=>{box(roof.x-5,roof.y-64,10,64,D);box(roof.x-24,roof.y-82,48,44,i<cp?mint:'#59b2ff',9,3);mail(roof.x,roof.y-61,.59)})
@@ -246,11 +319,21 @@ if(!stamp.got&&abs(stamp.x-cam-540)<655){
  ball(0,0,41,41,'#fffba073');for(let j=0;j<8;j++)ball(43*cos(j*PI/4+T),43*sin(j*PI/4+T),2,2,W)
  box(-27,-31,54,62,Y,4,3);box(-21,-25,42,50,W,3,2);sprite([60,61,62,0,1,18,9,12][map],0,24,48)
  text('★',19,-21,22,Y,3);c.restore()}
-let ey=tiles[tiles.length-1].y;box(end-73,ey-112,146,112,W,5,3);box(end-22,ey-65,44,65,'#207c7b',6,3);poly([end-90,ey-103,end-65,ey-143,end+65,ey-143,end+90,ey-103],R,3);box(end-80,ey-104,160,10,'#913421',4,2)
+let ey=tiles.find(q=>q.x===route&&q.type==="grass").y;box(end-73,ey-112,146,112,W,5,3);box(end-22,ey-65,44,65,'#207c7b',6,3);poly([end-90,ey-103,end-65,ey-143,end+65,ey-143,end+90,ey-103],R,3);box(end-80,ey-104,160,10,'#913421',4,2)
 for(let n of [-49,49]){box(end+n-14,ey-61,28,32,'#82dfed',3,3);box(end+n-1,ey-60,3,30,W);box(end+n-14,ey-46,28,3,W);box(end+n-18,ey-28,36,6,Y,2,2)}
 ball(end,ey-145,36,36,Y,3);ball(end,ey-145,30,30,W,2);sprite(60,end,ey-117,56);text('奶蛙邮局',end,ey-84,17);mail(end,ey-41,.65)
-sprite(hosts[map],end-103,ey,79,false,.05*sin(T*5))
-for(let v of items)if(!v.got&&abs(v.x-cam-540)<600){let y=v.y+5*sin(T*4+v.x);if(v.kind)parcel(v.x,y,1,.12*sin(T*4));else mail(v.x,y,.52,.09*sin(T*4))}
+sprite(client(map),end-103,ey,79,false,.05*sin(T*5))
+for(let h of hearts)if(!h.got&&abs(h.x-cam-540)<590){
+ let y=h.y+5*sin(T*4);ball(h.x,y,23,23,'#fff6da',3,'#da3648');text('♥',h.x,y,30,'#ef344c');ball(h.x-6,y-6,3,2,W)}
+for(let v of props)if(abs(v.x-cam-540)<610){
+ let x=v.x,y=v.y
+ if(map===2){box(x-4,y,8,35,D,3);ball(x,y-7,28,28,v.got?'#ffef6699':'#ffffff48');box(x-14,y-24,28,34,v.got?Y:'#65769d',7,3);poly([x-20,y-24,x,y-39,x+20,y-24],R,2);text(v.got?'✦':'!',x,y-7,21,W)}
+ if(v.got)continue
+ if(map===4){sprite(61,x,y+32,55,false,.14*sin(4*T));text('带我走',x,y-42,17,W,4)}
+ if(map===6){y+=sin(T*4)*5;poly([x,y-28,x+19,y-5,x,y+25,x-19,y-5],'#47e8ff',3);poly([x,y-25,x,y+14,x-13,y-6],W)}
+}
+if(map===6&&inv>0&&T<shieldUntil)ball(p.x,p.y-36,44,46,'#6cfff522',3,'#8ffcff');if(map===4)for(let j=1;j<=progress;j++)sprite(61,p.x-j*p.face*48,p.y-6*abs(sin(T*8+j)),42,p.face>0)
+for(let v of items)if(!v.got&&abs(v.x-cam-540)<600){let y=v.y+5*sin(T*4+v.x);if(v.kind===2){ball(v.x,y,20,20,Y,2);mail(v.x,y,.68)}else if(v.kind)parcel(v.x,y,1,.12*sin(T*4));else mail(v.x,y,.52,.09*sin(T*4))}
 for(let e of mobs)if(!e.gone&&abs(e.x-cam-540)<640){if(e.cool>0)c.globalAlpha=.56;ball(e.x,e.home+1,e.r*.9,4,'#19202942');sprite(e.id,e.x,e.y,2*e.r*(1+.035*cos(T*11)),e.v>0,e.type===0?T*3:.12*sin(T*10+e.phase));c.globalAlpha=1;if(e===boss)text('♥'.repeat(e.hp),e.x,e.y-122,20,R,4,W)}
 for(let q of shots)if(q.wait>0)text('！',q.x,q.y-125,38,Y,5);else{ball(q.x,q.y,16,16,R,3);text('迪',q.x,q.y,17,W)}
 let running=abs(p.v)>35;if(inv>0&&floor(T*10)%2)c.globalAlpha=.63
@@ -261,19 +344,22 @@ if(combo>1||boxes===3)for(let j=1;j<=3;j++)sprite(album[(map*4+j)%18][0],p.x-p.f
 sprite(skin?album[skin][0]:dead?32:!p.on?p.vy<0?60:18:running?[61,1,0,1][floor(T*13)%4]:61,p.x,p.y-(running&&p.on?6*abs(sin(T*14)):0),70+(p.on?1.6*sin(T*5):3),p.face>0!==(!p.on&&p.vy<0),dead?T*11:running?.11*p.face:0)
 if(!dead)parcel(p.x-p.face*17,p.y-27,.47,-.2*p.face)
 c.globalAlpha=1;for(let v of fx)text(v.s,v.x,v.y-(.8-v.t)*51,22,v.col,4);c.restore()
-box(20,18,338,54,'#fffbe5ef',14,3);text('♥'.repeat(max(0,hp)),37,45,22,R,0,D,'left');parcel(191,45,.69);text(boxes+'/3',232,45,20);text(score,305,45,20)
+box(20,18,338,54,'#fffbe5ef',14,3);for(let n=0;n<5;n++)text('♥',50+n*25,45,23,n<hp?'#eb3949':'#c2caca');parcel(191,45,.69);text(boxes+'/3',232,45,20);text(score,305,45,20)
 box(383,22,309,43,D,16);box(400,53,275,5,'#47777a',2);box(400,53,275*p.x/(end+38),5,Y,2);text(themes[map][0]+'    '+floor(T)+' / '+par+' 秒',537,38,18,W)
 button(802,41,103,40,'暂停',pause,W,18);soundBtn()
 for(let [j,v] of posts.entries())ball(400+275*v.x/(end+38),55,4,4,j<cp?mint:W)
 if(combo){box(24,85,152,40,D,12);text(combo+' 连踩  ×'+min(5,combo),100,104,18,Y);box(31,119,136*chain/2.5,3,mint)}
-if(!stamp.got&&stamp.x-cam>100&&stamp.x-cam<980)text('↑  金邮票 +600',stamp.x-cam,stamp.y-61,17,Y,3)
-if(delay>0)text(notice,540,115,24,W,5);else if(map===0&&p.x<720)text('向右跑，跳起来踩怪头。空中再跳一次能越过大坑',540,115,21,W,5)
+if(!stamp.got&&stamp.x-cam>100&&stamp.x-cam<980&&delay<=0)text('↑  金邮票 +600',stamp.x-cam,stamp.y-61,17,Y,3)
+let met=progress===job[2]
+box(350,76,380,36,met?mint:'#12353bec',15);sprite(album[skin][0],376,110,33);text(met?'✓  '+job[1]+'  +500':job[1]+'   '+progress+'/'+job[2],540,94,19,met?D:W)
+let tip=delay>0?notice:map===0?(p.x<900?'按住 → 往邮局走':p.x<1800?'跳起来踩怪头，碰红心回血':p.x<2450?'经过蓝邮筒可以补血':''):map===1&&p.x<1800?'看到水沟，边跑边跳。空中还能再跳一次':''
+if(tip)text(tip,540,143,22,W,5);if(T<4.6&&map===0)text('按住 → 往邮局走',540,179,20,Y,4)
 }
 function pause(){if(mode=='go'){mode='pause';keys={}}else if(mode=='pause')mode='go'}
 function modal(){
 if(mode==='done'){
  box(0,0,1080,608,'#082438bb');box(210,35,660,538,W,26,5)
- text(map===7?'全部签收！':themes[map][0]+' · 签收成功',540,87,34,D,1)
+ sprite(album[skin][0],268,143,78);text(courier()+(map===7?' · 全部送达！':' · 派送成功'),540,87,32,D,1)
  text('★'.repeat(rank)+'☆'.repeat(3-rank),540,136,40,Y,4)
  text((newBest?'新纪录  ':'本关  ')+score+' 分',540,191,32,D,1)
  text('包裹 '+boxes+'/3    最高连踩 '+peak+'    受伤 '+hits+' 次    '+T.toFixed(1)+' 秒',540,235,19)
@@ -283,10 +369,10 @@ if(mode==='done'){
  button(540,478,234,52,map===7?'选择关卡':'下一站',()=>{if(map===7)mode='levels';else start(map+1)},Y,23)
  button(345,479,125,46,'重玩',()=>start(map),mint)
  button(735,479,125,46,'首页',()=>mode='home',mint)
- text((stamp.got?'已获金邮票  ·  ':'')+'通关、收齐包裹、无伤各得一星',540,539,17)
+ text(ledger[6]?job[3]+'   委托 +500':'委托未完成  ·  '+job[1]+'  '+progress+'/'+job[2],540,539,18)
  return}
-let pa=mode=='pause';box(0,0,1080,608,'#082438aa');box(296,106,488,383,W,28,5);sprite(pa?61:17,540,187,119);text(pa?'派送暂停':'派送失败',540,223,38,D,1);text('包裹 '+boxes+' / 3     得分 '+score+'     '+T.toFixed(1)+' 秒',540,278,20)
-text('本关最高 '+records[map]+'    速度目标 '+par+' 秒',540,308,16);button(540,360,292,56,pa?'继续派送':'重试本关',()=>pa?pause():start(map),Y,24)
+let pa=mode=='pause';box(0,0,1080,608,'#082438aa');box(296,106,488,383,W,28,5);sprite(skin?album[skin][0]:pa?61:17,540,187,112);text(pa?'派送暂停':'派送失败',540,223,38,D,1);text('包裹 '+boxes+' / 3     得分 '+score+'     '+T.toFixed(1)+' 秒',540,278,20)
+text(job[0],540,308,16);button(540,360,292,56,pa?'继续派送':'重试本关',()=>pa?pause():start(map),Y,24)
 button(463,427,137,43,'重新挑战',()=>start(map),mint);button(618,427,137,43,'返回首页',()=>mode='home',W)}
 function frame(ms){let dt=min(.06,(ms-old)/1000);old=ms;time+=dt;hot=[];if(mode=='go'){while(dt>0){let d=min(dt,.008);step(d);dt-=d}}
 document.body.classList.toggle('go',mode=='go');if(mode=='home')title();else if(['levels','album','help','points'].includes(mode))info();else{stage();if(mode!='go'){hot=[];modal()}}
