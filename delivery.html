@@ -213,24 +213,50 @@ function heal(n=1){
  if(hp>=5)return false
  let gain=min(5-hp,n);hp+=gain;pop(p.x,p.y-76,'♥ +'+gain,'#ff8580');return true
 }
+let runSeed,roundSerial=0
+function spawnPatrols(i){
+ runSeed=(Date.now()^Math.floor(performance.now()*1000)^Math.imul(++roundSerial,0x9e3779b9))>>>0
+ let state=runSeed
+ function roll(){
+  state=(Math.imul(state,1664525)+1013904223)>>>0
+  return state/4294967296
+ }
+ const skins=[['n4','n3','n2'],['n36','n31'],['n42','n50','n44'],['n12','n35','n23']]
+ for(let e of mobs){
+  e.phase=roll()*PI*2
+  if(e===boss){
+   if(i>0){e.x=route+545+roll()*185;e.v*=(roll()<.5?-1:1)*(.96+.08*roll());e.timer=1.2+roll()*.9}
+   continue
+  }
+  const span=e.right-e.left
+  if(e.land&&span>85){
+   let zone=span*(.66+.27*roll())
+   e.left+=roll()*(span-zone);e.right=e.left+zone
+  }
+  e.x=e.left+(e.right-e.left)*(.12+.76*roll())
+  e.v*=(roll()<.5?1:-1)*(.9+.2*roll())
+  let pool=skins[e.type]
+  e.id=pool[floor(roll()*pool.length)]
+ }
+}
 function start(i){map=i;mode='go';hp=i<4?5:4;job=story(i);shieldUntil=0;progress=0;ditches=[];hearts=[];props=[];bank=returnBank=null;score=boxes=cp=T=cam=dead=shake=delay=combo=lock=0;boss=null;tiles=[];mobs=[];items=[];shots=[];fx=[];keys={};let x=0
 posts=[];hits=peak=chain=0;ledger=[0,0,0,0,0,0,0]
-const arena=[3,5,7].includes(i),count=[15,18,21,24,27,30,34,38][i]
+const count=[15,18,21,24,27,30,34,38][i]
 let levels=Array.from({length:count},(_,j)=>j===0||j===count-1?478:floor(365+rand(91*i+j+12)*119))
 if(i<4)levels=levels.map((y,j)=>i<3?478:478-floor(rand(j+23)*44))
 let branch=j=>j>=2&&(j-2)%8<4&&j-(j-2)%8+3<count-1
 levels=levels.map((y,j)=>branch(j)?478:y)
 let add=(x,y,w,h,type)=>tiles.push({x,y,w,h,type,base:y})
 for(let j=0;j<levels.length;j++){
- let last=j===levels.length-1,y=levels[j],w=last?(arena?1130:690):j===0?690:354+floor(rand(j+i*7)*145),gap=i===0?(j===1?76:j===8?88:0):i===1?(j%4===1?92:0):i===2?(j%2?98:0):i===3?(j%3?100:0):[0,0,0,0,107,130,158,180][i]+floor(rand(j*33+i)*34)+(i>=5&&j%4===2?55:0)
+ let last=j===levels.length-1,y=levels[j],w=last?1130:j===0?690:354+floor(rand(j+i*7)*145),gap=i===0?(j===1?76:j===8?88:0):i===1?(j%4===1?92:0):i===2?(j%2?98:0):i===3?(j%3?100:0):[0,0,0,0,107,130,158,180][i]+floor(rand(j*33+i)*34)+(i>=5&&j%4===2?55:0)
  if(branch(j)&&(j-2)%8<3){w+=gap;gap=0}
  if(!gap&&j<count-1&&levels[j]!==levels[j+1]&&i<4){levels[j+1]=y}
  if(i===0&&gap)ditches.push({x:x+w,y,w:gap})
  add(x,y,w,600-y+100,'grass')
  let land=tiles[tiles.length-1];land.hill=(branch(j)||i===0)&&j>0&&!last?((j%3===0?-1:1)*(24+rand(j)*20)):0
  let post=j&&j%(i<4?4:6)===0&&j<count-2
- if(post||last&&arena)posts.push({x:x+48,y:surface(land,x+48)})
- if((j%[3,3,3,4,4,5,5,6][i]===2&&!last)||last&&arena)hearts.push({x:x+(last?158:86),y:surface(land,x+86)-35})
+ if(post||last)posts.push({x:x+48,y:surface(land,x+48)})
+ if((j%[3,3,3,4,4,5,5,6][i]===2&&!last)||last)hearts.push({x:x+(last?158:86),y:surface(land,x+86)-35})
  if([2,4,6].includes(i)&&j%4===2&&!last)props.push({x:x+w*.74,y:surface(land,x+w*.74)-35})
  if(!last){
  let px=x+w*.44
@@ -240,16 +266,18 @@ for(let j=0;j<levels.length;j++){
  else add(px-20,py,48,46,'mail')
  if([.18,.48,.83].some(k=>j===floor(count*k)))items.push({x:px+5,y:py-39,kind:1})
  for(let k=0;k<5;k++)items.push({x:x+w-45+(gap+84)*k/4,y:min(y,levels[j+1])-46-53*sin(k*PI/4),kind:0})
+ if(i<3&&j%8===6&&j<7+i*8)add(x+w-132,y-85,110,22,'lift')
  if(gap&&i>=3&&j>0&&(j%3==2||gap>226))add(x+w+gap*.5-48,y-58,96,22,'lift')
- let type=i<2?0:i===2?j%2:i===3?(j%5===1?2:0):(j+i)%4
- let enemy=i===0?[3,7,11].includes(j):i===1?j%3===1:i===2?j%3!==0:i<5?j%4!==0:true
+ let type=i<2?0:i===2?j%2:i===3?(j%6===1?2:0):i===4?(j%4===1?2:j%4===3?1:0):(j+i)%4
+ let enemy=i===0?[3,7,11].includes(j):i===1?j%3===1:i===2?j%3!==0:i===3?j%2===1:i===4?j%4!==0:i===5?j%5!==0:true
  if(enemy&&!post&&!([2,4,6].includes(i)&&j%4===2))mobs.push({land,x:x+w*.62,y,home:y,left:x+(i<4?145:85),right:x+w-(i<4?110:40),type,v:-(30+i*13),phase:rand(j)*4,vy:0,r:22,id:['n4','n36','n44','n12'][type]})
- if(i>=5&&j%(i===5?4:2)===0&&j>0&&!post&&!(i===6&&j%4===2))mobs.push({x:x+96,y:py-23,home:py-23,left:x+45,right:x+w-50,type:2,v:80,phase:j,r:20,id:'n42'})
- }else{end=x+w-108;route=x;if(arena){boss={x:x+668,y,home:y,left:x+250,right:x+869,type:4,v:i===3?-73:-100-i*5,phase:0,r:52,id:['n44','n41','n44'][(i-3)/2],hp:i===3?2:(i+3)/2,cool:0,vy:0};mobs.push(boss)}}
+ if(i<3&&j%8===5&&j<6+i*8)mobs.push({x:x+185,y:y-78,home:y-78,left:x+42,right:x+w-42,type:2,v:44+10*i,phase:j,r:20,id:'n42'})
+ if(i>=5&&j%(i===5?7:2)===0&&j>0&&!post)mobs.push({x:x+96,y:py-23,home:py-23,left:x+45,right:x+w-50,type:2,v:80,phase:j,r:20,id:'n42'})
+ }else{end=x+w-108;route=x;boss={x:x+668,y,home:y,left:x+250,right:x+869,type:4,v:-[0,38,56,73,89,105,121,137][i],phase:0,r:i===0?43:52,id:['n4','n36','n21','n44','n35','n41','n12','n44'][i],hp:max(1,i-1),cool:0,vy:0};mobs.push(boss)}
  x+=w+gap}
-makeHighways(tiles.filter(q=>q.type==='grass'))
+spawnPatrols(i);makeHighways(tiles.filter(q=>q.type==='grass'))
 items=items.filter(v=>v.kind!==2||hypot(v.x-stamp.x,v.y-stamp.y)>90)
-par=Math.ceil(end/200)+(arena?20:0);respawn();play(1);tell(job[0]);delay=4.6}
+par=Math.ceil(end/200)+6+2*i;respawn();play(1);tell(job[0]);delay=4.6}
 function respawn(){shieldUntil=0;let waitJump=map===0&&!!returnBank&&!!(keys.KeyD||keys.ArrowRight);roof=returnBank||posts[cp-1];returnBank=null;p={waitJump,x:roof?roof.x:98,y:roof?roof.y:tiles[0].y,v:0,vy:0,on:true,jumps:0,face:1};cam=clamp(p.x-248,0,end-928);inv=1.5;co=.12;buf=0;shots=[]}
 function hurt(pit=false){if(dead||(!pit&&inv>0))return;hp--;hits++;combo=0;inv=map<4?2.5:1.8;shake=.2;play(3,1.12);if(hp<=0){mode='fail';return}if(pit){if(map<4)returnBank=bank;dead=.48;return}p.v=-p.face*(map<4?90:240);p.vy=-320;p.on=false}
 function pop(x,y,s,col=Y){fx.push({x,y,s,col,t:.8})}
@@ -280,18 +308,20 @@ if(!stamp.got&&hypot(p.x-stamp.x,p.y-30-stamp.y)<48){stamp.got=true;earn(0,600);
 for(let v of items)if(!v.got&&hypot(p.x-v.x,p.y-29-v.y)<42){v.got=true;if(v.kind===2){earn(0,50);play(2,1.44);pop(v.x,v.y,"+50")}else if(v.kind){boxes++;advance(1);if(boxes===3)tell('全件到齐！奶家小队跟上了');earn(0,300);pop(v.x,v.y,'包裹 '+boxes+'/3');play(1,1.3)}else{advance(0);earn(0,10);play(6,1.35+score%50*.01,.14)}}
 for(let e of mobs){if(e.gone)continue;let big=e===boss;e.cool=(e.cool||0)-dt
  if(big&&p.x<route-220)continue
- if(big&&!e.warned){tell(map===3?'跳起来踩两次首领，就能送达！':'跳起来踩首领，躲开飞来的迪字弹');e.warned=true}
+ if(big&&!e.warned){tell(map===0?'跳到奶蛋头上，踩一次就能过关！':map<3?'看准首领的位置，跳到它头上！':map===3?'跳起来踩两次首领，就能送达！':map===4?'看准落点，连续踩中首领三次！':'跳起来踩首领，躲开飞来的迪字弹');e.warned=true}
  e.x+=e.v*dt;if(e.x<e.left||e.x>e.right){e.x=clamp(e.x,e.left,e.right);e.v*=-1}
  if(e.land){e.home=surface(e.land,e.x);e.y=e.home}
  let phase=T+e.phase
  if(e.type===1)e.y=e.home-90*max(0,sin(phase*4))
  if(e.type===2)e.y=e.home-88-48*sin(phase*3)
- if(big){e.y=e.home-(map===3?48:104)*max(0,sin(phase*3));e.timer=(e.timer||0)-dt;if(map!==3&&e.timer<=0){e.timer=3.05-map*.16;play(0,.88);shots.push({x:e.x,y:e.home-27,v:p.x<e.x?-240:240,wait:.57})}}
- if(e.cool>0||abs(p.x-e.x)>e.r+12)continue
+ if(big){e.y=e.home-(16*map)*max(0,sin(phase*(2.2+.22*(map-3))));e.timer=(e.timer||0)-dt;if(map>=5&&e.timer<=0){e.timer=3.2-(map-5)*.65;play(0,.88);shots.push({x:e.x,y:e.home-27,v:(p.x<e.x?-1:1)*(190+30*(map-5)),wait:.85-.12*(map-5)})}}
+ if(e.cool>0||abs(p.x-e.x)>e.r+(big&&map===0?24:12))continue
  let top=e.y-e.r*2
  if(p.vy>0&&last<=top+19&&p.y>=top-1){p.vy=held?-668:-510;p.y=top;p.jumps=1;p.on=false;co=0;combo++;chain=2.5;peak=max(peak,combo);let reward=(big?250:100)*min(5,combo);earn(1,reward);pop(e.x,top,'+'+reward);play(5,.8+combo*.18,.43)
- if(combo>1)pop(e.x,top-36,combo+' 连踩',mint);if(big&&--e.hp>0){e.cool=.87;e.v*=-1.13;shake=.14}else{e.gone=true;if(!big)advance(3);if(big){earn(2,800);shots=[];tell('首领击败 +800  ·  送到邮局！');play(4)}}}
- else if(p.y>top+6&&p.y-52<e.y-4)hurt()}
+ if(combo>1)pop(e.x,top-36,combo+' 连踩',mint);if(big&&--e.hp>0){e.cool=.87;e.v*=-(1.05+.015*(map-3));shake=.14}else{e.gone=true;if(!big)advance(3);if(big){earn(2,800);shots=[];tell('首领击败 +800  ·  送到邮局！');play(4)}}}
+ else if(p.y>top+6&&p.y-52<e.y-4){
+ if(big&&map===0){if(p.vy>=0){p.x=e.x+(p.x>e.x?1:-1)*(e.r+12);p.v=0;}if(delay<=0)tell('按住向右，点跳就能踩到奶蛋！')}
+ else hurt()}}
 for(let q of shots){q.wait-=dt;if(q.wait<0){q.x+=q.v*dt;if(hypot(q.x-p.x,q.y-p.y+28)<33)hurt()}}shots=shots.filter(v=>abs(v.x-p.x)<1300)
 fx=fx.filter(v=>(v.t-=dt)>0)
 cam+=clamp(clamp(p.x-346,0,end-928)-cam,-dt*649,dt*649)
@@ -362,6 +392,7 @@ if(!stamp.got&&stamp.x-cam>100&&stamp.x-cam<980&&delay<=0)text('↑  金邮票 +
 let met=progress===job[2]
 box(350,76,380,36,met?mint:'#12353bec',15);sprite(album[skin][0],376,110,33);text(met?'✓  '+job[1]+'  +500':job[1]+'   '+progress+'/'+job[2],540,94,19,met?D:W)
 let tip=delay>0?notice:map===0?(p.x<900?'按住 → 往邮局走':p.x<1800?'跳起来踩怪头，碰红心回血':p.x<2450?'经过蓝邮筒可以补血':''):map===1&&p.x<1800?'看到水沟，边跑边跳。空中还能再跳一次':''
+if(map===0&&boss&&!boss.gone&&p.x>route+100)tip=p.x>boss.x?'往左跳，踩到奶蛋头上！':'向右跑，跳到奶蛋头上！'
 if(map===0&&ditches.some(g=>g.x-p.x<485&&g.x>=p.x-10))tip='继续向右，跑到岸边按一下跳'
 if(tip)text(tip,540,143,22,W,5);if(T<4.6&&map===0&&p.x<650)text('按住 → 往邮局走',540,179,20,Y,4)
 }
