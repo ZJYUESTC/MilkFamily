@@ -202,7 +202,7 @@ function makeHighways(land){
  if(k&&k<n-1)items.push({kind:2,x:x+w*.5,y:y-39})}
  }
 }
-let job,progress,hearts,props,bank,returnBank,shieldUntil
+let job,progress,hearts,props,bank,returnBank,ditches,shieldUntil
 function advance(kind){
  if(map!==kind||progress>=job[2])return
  progress++
@@ -213,7 +213,7 @@ function heal(n=1){
  if(hp>=5)return false
  let gain=min(5-hp,n);hp+=gain;pop(p.x,p.y-76,'♥ +'+gain,'#ff8580');return true
 }
-function start(i){map=i;mode='go';hp=i<4?5:4;job=story(i);shieldUntil=0;progress=0;hearts=[];props=[];bank=returnBank=null;score=boxes=cp=T=cam=dead=shake=delay=combo=lock=0;boss=null;tiles=[];mobs=[];items=[];shots=[];fx=[];keys={};let x=0
+function start(i){map=i;mode='go';hp=i<4?5:4;job=story(i);shieldUntil=0;progress=0;ditches=[];hearts=[];props=[];bank=returnBank=null;score=boxes=cp=T=cam=dead=shake=delay=combo=lock=0;boss=null;tiles=[];mobs=[];items=[];shots=[];fx=[];keys={};let x=0
 posts=[];hits=peak=chain=0;ledger=[0,0,0,0,0,0,0]
 const arena=[3,5,7].includes(i),count=[15,18,21,24,27,30,34,38][i]
 let levels=Array.from({length:count},(_,j)=>j===0||j===count-1?478:floor(365+rand(91*i+j+12)*119))
@@ -222,9 +222,10 @@ let branch=j=>j>=2&&(j-2)%8<4&&j-(j-2)%8+3<count-1
 levels=levels.map((y,j)=>branch(j)?478:y)
 let add=(x,y,w,h,type)=>tiles.push({x,y,w,h,type,base:y})
 for(let j=0;j<levels.length;j++){
- let last=j===levels.length-1,y=levels[j],w=last?(arena?1130:690):j===0?690:354+floor(rand(j+i*7)*145),gap=i===0?0:i===1?(j%4===1?66:0):i===2?(j%2?80:0):i===3?(j%3?100:0):[0,0,0,0,107,130,158,180][i]+floor(rand(j*33+i)*34)+(i>=5&&j%4===2?55:0)
+ let last=j===levels.length-1,y=levels[j],w=last?(arena?1130:690):j===0?690:354+floor(rand(j+i*7)*145),gap=i===0?(j===1?76:j===8?88:0):i===1?(j%4===1?92:0):i===2?(j%2?98:0):i===3?(j%3?100:0):[0,0,0,0,107,130,158,180][i]+floor(rand(j*33+i)*34)+(i>=5&&j%4===2?55:0)
  if(branch(j)&&(j-2)%8<3){w+=gap;gap=0}
  if(!gap&&j<count-1&&levels[j]!==levels[j+1]&&i<4){levels[j+1]=y}
+ if(i===0&&gap)ditches.push({x:x+w,y,w:gap})
  add(x,y,w,600-y+100,'grass')
  let land=tiles[tiles.length-1];land.hill=(branch(j)||i===0)&&j>0&&!last?((j%3===0?-1:1)*(24+rand(j)*20)):0
  let post=j&&j%(i<4?4:6)===0&&j<count-2
@@ -249,12 +250,16 @@ for(let j=0;j<levels.length;j++){
 makeHighways(tiles.filter(q=>q.type==='grass'))
 items=items.filter(v=>v.kind!==2||hypot(v.x-stamp.x,v.y-stamp.y)>90)
 par=Math.ceil(end/200)+(arena?20:0);respawn();play(1);tell(job[0]);delay=4.6}
-function respawn(){shieldUntil=0;roof=returnBank||posts[cp-1];returnBank=null;p={x:roof?roof.x:98,y:roof?roof.y:tiles[0].y,v:0,vy:0,on:true,jumps:0,face:1};cam=clamp(p.x-248,0,end-928);inv=1.5;co=.12;buf=0;shots=[]}
+function respawn(){shieldUntil=0;let waitJump=map===0&&!!returnBank&&!!(keys.KeyD||keys.ArrowRight);roof=returnBank||posts[cp-1];returnBank=null;p={waitJump,x:roof?roof.x:98,y:roof?roof.y:tiles[0].y,v:0,vy:0,on:true,jumps:0,face:1};cam=clamp(p.x-248,0,end-928);inv=1.5;co=.12;buf=0;shots=[]}
 function hurt(pit=false){if(dead||(!pit&&inv>0))return;hp--;hits++;combo=0;inv=map<4?2.5:1.8;shake=.2;play(3,1.12);if(hp<=0){mode='fail';return}if(pit){if(map<4)returnBank=bank;dead=.48;return}p.v=-p.face*(map<4?90:240);p.vy=-320;p.on=false}
 function pop(x,y,s,col=Y){fx.push({x,y,s,col,t:.8})}
 function step(dt){if(mode!='go')return;T+=dt;chain-=dt;if(chain<=0)combo=0;delay-=dt;shake-=dt;inv-=dt;buf-=dt
 if(dead>0){dead-=dt;if(dead<=0){dead=0;respawn()}return}
 let dir=+(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),fast=keys.KeyX||keys.ShiftLeft,held=keys.Space||keys.ArrowUp||keys.KeyW
+if(p.waitJump){
+ if(dir!==1||buf>0)p.waitJump=false
+ else if(ditches.some(g=>g.x-p.x>0&&g.x-p.x<74)){dir=0;p.v=0}
+}
 if(dir)p.face=dir
 p.v+=clamp(dir*(fast?420:295)-p.v,-dt*(p.on?2500:1650),dt*(p.on?2500:1650))
 if(p.on){co=map<4?.18:.115;p.jumps=0}else co-=dt
@@ -265,7 +270,7 @@ for(let q of tiles){
  if(p.x+14<=q.x||p.x-14>=q.x+q.w)continue
  let floorY=surface(q,p.x)
  if(p.vy>=0&&last<=floorY+4&&p.y+(walking&&q.hill?3:0)>=floorY){p.on=true;p.vy=0;p.y=floorY
- if(map<4&&q.type==='grass'){let safe=clamp(p.x,q.x+55,q.x+q.w-124);bank={x:safe,y:surface(q,safe)}}}
+ if(map<4&&q.type==='grass'){let safe=clamp(p.x,q.x+55,q.x+q.w-(map===0?177:124));bank={x:safe,y:surface(q,safe)}}}
  else if(q.type=='mail'&&p.vy<0&&last-58>=q.y+q.h-1&&p.y-58<=q.y+q.h){p.y=q.y+q.h+58;p.vy=90;if(!q.used){q.used=true;heal();advance(5);earn(0,150);pop(q.x+24,q.y-14,'+150');play(2)}}}
 if(p.y>680){hurt(true);return}
 if(posts[cp]&&p.x>=posts[cp].x-23&&p.on){cp++;heal(map<4?2:1);tell('邮筒已激活');play(5,1.46)}
@@ -313,6 +318,10 @@ for(let q of tiles){let {x,y,w,h,type}=q;if(x>cam+1120||x+w<cam-30)continue
  for(let k=0;k<w-30;k+=83){let a=x+k+29,b=surface(q,a);poly([a-10,b,a-13,b-12,a,b-5,a+8,b-16,a+10,b],themes[map][5]);ball(a,b-12,4,4,W)}}
  else if(type=='mail'){box(x,y,w,h,q.used?'#a59475':Y,6,3);if(!q.used)mail(x+24,y+23,.72)}
  else{box(x,y,w,h,type=='lift'?mint:'#ffd185',7,3);for(let j=12;j<w;j+=32)ball(x+j,y+11,3,3,D)}}
+for(let g of ditches){
+ let x=g.x-60,y=surface(tiles.find(q=>q.type==='grass'&&q.x+q.w===g.x),x)
+ board(x,y,'跳 ↗')
+ for(let j=0;j<3;j++){let u=g.x+g.w*(j+1)/4;ball(u,g.y+36+sin(T*4+j)*4,13,4,'#fff9')}}
 board(217,tiles[0].y,'邮局 →');posts.forEach((roof,i)=>{box(roof.x-5,roof.y-64,10,64,D);box(roof.x-24,roof.y-82,48,44,i<cp?mint:'#59b2ff',9,3);mail(roof.x,roof.y-61,.59)})
 if(!stamp.got&&abs(stamp.x-cam-540)<655){
  c.save();c.translate(stamp.x,stamp.y+6*sin(T*4));c.rotate(.12*sin(T*3))
@@ -353,7 +362,8 @@ if(!stamp.got&&stamp.x-cam>100&&stamp.x-cam<980&&delay<=0)text('↑  金邮票 +
 let met=progress===job[2]
 box(350,76,380,36,met?mint:'#12353bec',15);sprite(album[skin][0],376,110,33);text(met?'✓  '+job[1]+'  +500':job[1]+'   '+progress+'/'+job[2],540,94,19,met?D:W)
 let tip=delay>0?notice:map===0?(p.x<900?'按住 → 往邮局走':p.x<1800?'跳起来踩怪头，碰红心回血':p.x<2450?'经过蓝邮筒可以补血':''):map===1&&p.x<1800?'看到水沟，边跑边跳。空中还能再跳一次':''
-if(tip)text(tip,540,143,22,W,5);if(T<4.6&&map===0)text('按住 → 往邮局走',540,179,20,Y,4)
+if(map===0&&ditches.some(g=>g.x-p.x<485&&g.x>=p.x-10))tip='继续向右，跑到岸边按一下跳'
+if(tip)text(tip,540,143,22,W,5);if(T<4.6&&map===0&&p.x<650)text('按住 → 往邮局走',540,179,20,Y,4)
 }
 function pause(){if(mode=='go'){mode='pause';keys={}}else if(mode=='pause')mode='go'}
 function modal(){
