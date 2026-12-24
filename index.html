@@ -91,7 +91,7 @@ let y=mobile?H*.732:411
 txt('撑住 90 秒 · 击败巨蛙',x,y-52,mobile?21:25,milk,6)
 btn(x,y+15,mobile?326:345,71,'▶   开始逃杀',start,gold,31)
 btn(x-88,y+98,152,46,'玩法说明',()=>state='help',milk,18);btn(x+88,y+98,152,46,soft?'特效：轻':'特效：狂',()=>soft=!soft,milk,18)
-txt('最高分   '+best,x,y+165,19,milk,3)
+btn(mobile?84:115,35,mobile?143:182,39,'奶蛙快递 ▶',()=>location.href='delivery.html',aqua,17);txt('最高分   '+best,x,y+165,19,milk,3)
 settings()}
 function arena(){let night=tm>65&&!soft;rect(0,0,W,H,night?'#231133':'#26224b')
 c.save();if(hitT>0&&!soft)c.translate(sin(tm*110)*4,cos(tm*98)*4)
