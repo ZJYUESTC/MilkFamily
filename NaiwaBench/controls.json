@@ -1,0 +1,164 @@
+[
+  {
+    "id": "N01",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.8304,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.9343,
+      "motion_overlap": 0.8081,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N02",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.6572,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.7575,
+      "motion_overlap": 0.5299,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N03",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.741,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.7098,
+      "motion_overlap": 0.6311,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N04",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.4114,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.3681,
+      "motion_overlap": 0.6032,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N05",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.7385,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.721,
+      "motion_overlap": 0.2425,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N06",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.7187,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.7057,
+      "motion_overlap": 0.641,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N07",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.8756,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.7781,
+      "motion_overlap": 0.3928,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N08",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.4636,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.2399,
+      "motion_overlap": 0.6049,
+      "motion_ratio": 1.0
+    }
+  },
+  {
+    "id": "N09",
+    "identity": {
+      "warm_overlap": 1.0,
+      "motion_overlap": 1.0,
+      "motion_ratio": 1.0
+    },
+    "frozen": {
+      "warm_overlap": 0.9714,
+      "motion_overlap": 0.0,
+      "motion_ratio": 0.0
+    },
+    "reverse": {
+      "warm_overlap": 0.9827,
+      "motion_overlap": 0.9365,
+      "motion_ratio": 1.0
+    }
+  }
+]

@@ -1,0 +1,7 @@
+refs/
+private/
+.env*
+*.sqlite*
+__pycache__/
+*.blend*
+*.mp4
